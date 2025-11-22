@@ -1,0 +1,324 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  admin
+  member
+}
+
+enum ClientStatus {
+  lead
+  onboarding
+  active
+  paused
+  canceled
+}
+
+enum PortalStatus {
+  not_started
+  in_progress
+  delayed
+  completed
+}
+
+enum TaskType {
+  question
+  upload
+  generic_task
+}
+
+enum FollowupChannel {
+  whatsapp
+  email
+  internal
+}
+
+enum FollowupMode {
+  reminder
+  curiosity
+  escalation
+}
+
+enum SubscriptionStatus {
+  active
+  trialing
+  past_due
+  canceled
+  inactive
+  incomplete
+}
+
+model Organization {
+  id                  String           @id @default(uuid())
+  name                String
+  slug                String           @unique
+  logoUrl             String?
+  primaryColor        String?          @default("#2563EB")
+  secondaryColor      String?          @default("#0EA5E9")
+  currentPlanId       String?
+  currentPlan         SubscriptionPlan? @relation("CurrentPlan", fields: [currentPlanId], references: [id])
+  subscriptionStatus  SubscriptionStatus @default(trialing)
+  trialEndsAt         DateTime?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  users               User[]
+  clients             Client[]
+  playbooks           Playbook[]
+  onboardingPortals   OnboardingPortal[]
+  followupRules       FollowupRule[]
+  subscriptions       Subscription[]
+  paymentLogs         PaymentLog[]
+  aiUsage             AiUsage[]
+}
+
+model User {
+  id             String    @id @default(uuid())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  name           String
+  email          String
+  passwordHash   String
+  role           UserRole   @default(member)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([email, organizationId])
+}
+
+model Client {
+  id             String    @id @default(uuid())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  name           String
+  companyName    String
+  email          String?
+  phone          String?
+  whatsappNumber String?
+  projectType    String
+  status         ClientStatus @default(onboarding)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  onboardingPortals OnboardingPortal[]
+  formAnswers       FormAnswer[]
+  fileUploads       FileUpload[]
+  followupLogs      FollowupLog[]
+}
+
+model Playbook {
+  id               String    @id @default(uuid())
+  organization     Organization? @relation(fields: [organizationId], references: [id])
+  organizationId   String?
+  name             String
+  description      String?
+  type             String
+  isGlobalTemplate Boolean   @default(false)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  steps            PlaybookStep[]
+  followupRules    FollowupRule[]
+  onboardingPortals OnboardingPortal[]
+
+  @@unique([name, type])
+}
+
+model PlaybookStep {
+  id          String   @id @default(uuid())
+  playbook    Playbook @relation(fields: [playbookId], references: [id], onDelete: Cascade)
+  playbookId  String
+  order       Int
+  title       String
+  description String?
+  defaultTasks Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  questions   PlaybookQuestion[]
+  tasks       OnboardingTask[]
+}
+
+model PlaybookQuestion {
+  id             String   @id @default(uuid())
+  playbookStep   PlaybookStep @relation(fields: [playbookStepId], references: [id], onDelete: Cascade)
+  playbookStepId String
+  label          String
+  type           String
+  options        Json?
+  required       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  formAnswers    FormAnswer[]
+  fileUploads    FileUpload[]
+}
+
+model OnboardingPortal {
+  id             String    @id @default(uuid())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  organizationId String
+  client         Client    @relation(fields: [clientId], references: [id])
+  clientId       String
+  playbook       Playbook  @relation(fields: [playbookId], references: [id])
+  playbookId     String
+  publicHash     String    @unique
+  status         PortalStatus @default(not_started)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tasks          OnboardingTask[]
+  formAnswers    FormAnswer[]
+  fileUploads    FileUpload[]
+  followupLogs   FollowupLog[]
+}
+
+model OnboardingTask {
+  id                 String         @id @default(uuid())
+  onboardingPortal   OnboardingPortal @relation(fields: [onboardingPortalId], references: [id], onDelete: Cascade)
+  onboardingPortalId String
+  playbookStep       PlaybookStep?  @relation(fields: [playbookStepId], references: [id], onDelete: SetNull)
+  playbookStepId     String?
+  title              String
+  description        String?
+  type               TaskType       @default(generic_task)
+  required           Boolean        @default(true)
+  dueDaysOffset      Int?
+  completedAt        DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+}
+
+model FormAnswer {
+  id                 String          @id @default(uuid())
+  onboardingPortal   OnboardingPortal @relation(fields: [onboardingPortalId], references: [id], onDelete: Cascade)
+  onboardingPortalId String
+  client             Client          @relation(fields: [clientId], references: [id])
+  clientId           String
+  playbookQuestion   PlaybookQuestion @relation(fields: [playbookQuestionId], references: [id], onDelete: Cascade)
+  playbookQuestionId String
+  answer             Json
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([onboardingPortalId, playbookQuestionId])
+}
+
+model FileUpload {
+  id                 String          @id @default(uuid())
+  onboardingPortal   OnboardingPortal @relation(fields: [onboardingPortalId], references: [id], onDelete: Cascade)
+  onboardingPortalId String
+  client             Client          @relation(fields: [clientId], references: [id])
+  clientId           String
+  playbookQuestion   PlaybookQuestion? @relation(fields: [playbookQuestionId], references: [id])
+  playbookQuestionId String?
+  url                String
+  fileName           String
+  fileSize           Int
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+}
+
+model FollowupRule {
+  id               String    @id @default(uuid())
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  organizationId   String
+  playbook         Playbook? @relation(fields: [playbookId], references: [id])
+  playbookId       String?
+  daysAfterNoProgress Int
+  channel          FollowupChannel
+  mode             FollowupMode
+  isActive         Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+model FollowupLog {
+  id               String    @id @default(uuid())
+  onboardingPortal OnboardingPortal @relation(fields: [onboardingPortalId], references: [id], onDelete: Cascade)
+  onboardingPortalId String
+  client           Client    @relation(fields: [clientId], references: [id])
+  clientId         String
+  channel          FollowupChannel
+  mode             FollowupMode
+  messagePreview   String
+  sentAt           DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+}
+
+model SubscriptionPlan {
+  id            String   @id @default(uuid())
+  name          String
+  slug          String   @unique
+  description   String?
+  priceMonthly  Int
+  priceYearly   Int
+  currency      String   @default("BRL")
+  maxClients    Int?
+  maxUsers      Int?
+  features      Json?
+  includedAiCostUsd   Float   @default(0)
+  hardAiCostLimitUsd  Float   @default(0)
+  isHighlighted Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  organizations Organization[] @relation("CurrentPlan")
+  subscriptions Subscription[]
+}
+
+model AiUsage {
+  id                    String   @id @default(uuid())
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  organizationId        String
+  model                 String
+  month                 String
+  estimatedInputTokens  Int
+  estimatedOutputTokens Int
+  estimatedCostUsd      Float
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([organizationId, model, month])
+}
+
+model Subscription {
+  id                      String     @id @default(uuid())
+  organization            Organization @relation(fields: [organizationId], references: [id])
+  organizationId          String
+  subscriptionPlan        SubscriptionPlan @relation(fields: [subscriptionPlanId], references: [id])
+  subscriptionPlanId      String
+  mercadoPagoPreapprovalId String?
+  status                  SubscriptionStatus @default(incomplete)
+  startedAt               DateTime
+  currentPeriodStart      DateTime
+  currentPeriodEnd        DateTime
+  canceledAt              DateTime?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  paymentLogs             PaymentLog[]
+}
+
+model PaymentLog {
+  id                 String     @id @default(uuid())
+  subscription       Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId     String
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  organizationId     String
+  mercadoPagoPaymentId String
+  status             String
+  amount             Int
+  currency           String
+  rawPayload         Json
+  createdAt          DateTime   @default(now())
+
+  @@unique([mercadoPagoPaymentId])
+}
