@@ -33,7 +33,7 @@
 ## 4) Configurar storage S3/R2
 1. Crie um bucket.
 2. Pegue `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT` (se R2/MinIO) e `S3_BUCKET`.
-3. Defina `S3_PUBLIC_BASE_URL` se quiser montar URL publica (ex.: `https://<bucket>.<region>.r2.cloudflarestorage.com`).
+3. Defina `S3_PUBLIC_BASE_URL` se quiser montar URL publica (ex.: `<bucket>.<region>.r2.cloudflarestorage.com`).
 4. `STORAGE_DRIVER=s3` em producao (Vercel). Em dev pode ser `local`.
 5. ACL atual e `public-read` para URLs diretas; para dados sensiveis, use bucket privado + URLs assinadas futuramente.
 
@@ -41,8 +41,8 @@
 1. Conecte o repo na Vercel.
 2. Configure envs de producao:
    - `DATABASE_URL` (Supabase)
-   - `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://SEU_DOMINIO`
-   - `NEXT_PUBLIC_APP_URL=https://SEU_DOMINIO`
+   - `NEXTAUTH_SECRET`, `NEXTAUTH_URL=SEU_DOMINIO`
+   - `NEXT_PUBLIC_APP_URL=SEU_DOMINIO`
    - `GEMINI_API_KEY`, `ENABLE_GEMINI_3_PRO` (opcional)
    - `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`
    - `STORAGE_DRIVER=s3`, `S3_*`
@@ -53,13 +53,13 @@
 
 ## 6) Configurar Cron na Vercel
 1. Crie um job de cron na Vercel apontando para:
-   - `POST https://SEU_DOMINIO/api/jobs/run-followups?secret=CRON_SECRET`
+   - `POST SEU_DOMINIO/api/jobs/run-followups?secret=CRON_SECRET`
 2. Frequencia sugerida: a cada 1h ou 2h.
 3. Certifique-se de que `CRON_SECRET` do job = env da aplicacao.
 
 ## 7) Configurar webhook do Mercado Pago (sandbox)
 1. No painel do Mercado Pago, cadastre o webhook:
-   - `https://SEU_DOMINIO/api/payments/mercadopago/webhook?secret=MERCADOPAGO_WEBHOOK_SECRET`
+   - `SEU_DOMINIO/api/payments/mercadopago/webhook?secret=MERCADOPAGO_WEBHOOK_SECRET`
 2. Use o mesmo valor de `MERCADOPAGO_WEBHOOK_SECRET` do env.
 3. Teste pagamento sandbox:
    - Inicie upgrade pelo app (checkout).

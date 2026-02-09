@@ -22,7 +22,7 @@
 ## 4) Deploy na Vercel
 - Conecte o repo.
 - Sete envs de produção no dashboard:
-  - `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL=https://seu-dominio`, `NEXT_PUBLIC_APP_URL=https://seu-dominio`
+  - `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL=SEU_DOMINIO`, `NEXT_PUBLIC_APP_URL=SEU_DOMINIO`
   - `GEMINI_API_KEY`, `ENABLE_GEMINI_3_PRO` (opcional)
   - `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET`
   - `CRON_SECRET`
@@ -30,11 +30,11 @@
 - Fazer deploy e checar logs/build.
 
 ## 5) Cron (Vercel)
-- Criar job apontando para: `POST https://SEU_DOMINIO/api/jobs/run-followups?secret=CRON_SECRET`
+- Criar job apontando para: `POST SEU_DOMINIO/api/jobs/run-followups?secret=CRON_SECRET`
 - Frequência sugerida: 1h. Confirmar nos logs que processa sem erro.
 
 ## 6) Webhook Mercado Pago (sandbox)
-- No painel MP, cadastrar: `https://SEU_DOMINIO/api/payments/mercadopago/webhook?secret=MERCADOPAGO_WEBHOOK_SECRET`
+- No painel MP, cadastrar: `SEU_DOMINIO/api/payments/mercadopago/webhook?secret=MERCADOPAGO_WEBHOOK_SECRET`
 - Testar upgrade: `/billing` → Assinar → pagar com cartão teste → conferir `Subscription/Organization` = active e `PaymentLog` único.
 
 ## 7) QA rápido (produção)
