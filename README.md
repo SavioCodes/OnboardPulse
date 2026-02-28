@@ -1,54 +1,83 @@
-# OnboardPulse
+﻿# OnboardPulse
 
-## Visao Geral
-SaaS multi-tenant de onboarding com Next.js, Prisma, Supabase e billing.
+[![CI](https://github.com/SavioCodes/OnboardPulse/actions/workflows/ci.yml/badge.svg)](https://github.com/SavioCodes/OnboardPulse/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org/)
 
-## Status do Projeto
-| Item | Valor |
-|:--|:--|
-| Maturidade | Em evolucao ativa |
-| Tipo | SaaS web |
-| Ultima atualizacao relevante | 2026-02 |
+Multi-tenant onboarding SaaS with billing and automated follow-up orchestration.
 
-## Stack
-| Camada | Tecnologias |
-|:--|:--|
-| Frontend/Backend | Next.js + TypeScript |
-| Banco | PostgreSQL (Supabase) |
-| ORM | Prisma |
-| Billing | Mercado Pago |
-| Testes | Vitest |
+PT-BR: Plataforma SaaS de onboarding com foco em organizacao multi-tenant e operacao de produto real.
 
-## Estrutura
-- `app/`, `components/`, `lib/`: aplicacao principal.
-- `prisma/`: schema e seed.
-- `tests/`: testes automatizados.
-- `docs/`: guias de deploy e operacao.
+## Why This Exists
 
-## Como Executar
+Teams need a repeatable way to onboard clients with clear lifecycle, billing controls, and follow-up automation.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  User[Authenticated User] --> Web[Next.js App Router]
+  Web --> API[Server Actions / API Routes]
+  API --> Domain[Onboarding + Billing + Follow-up Services]
+  Domain --> DB[(PostgreSQL via Prisma)]
+  Domain --> MP[Mercado Pago]
+  Domain --> AI[Gemini Models]
+  Domain --> Storage[S3/Local Storage]
+```
+
+## Tech Stack
+
+- Application: Next.js 16, TypeScript
+- Data: Prisma + PostgreSQL (Supabase-compatible)
+- Auth: NextAuth
+- Billing: Mercado Pago
+- Tests: Vitest
+- CI: GitHub Actions
+
+## Repository Structure
+
+```text
+app/            # App Router pages and APIs
+components/     # Shared UI components
+lib/            # Domain services and integrations
+prisma/         # Schema and seed scripts
+tests/          # Automated tests
+docs/           # Architecture and deployment notes
+```
+
+## Quickstart
+
 ```bash
 npm install
 cp .env.example .env.local
-npx prisma migrate dev
 npm run dev
 ```
 
-## Testes
+## Test and Quality Gates
+
 ```bash
+npm run lint
 npm test
+npm run build
 ```
 
-## CI
-Workflow padronizado em `.github/workflows/ci.yml`.
+## Environment Notes
 
-## Deploy
-Deploy recomendado em Vercel com variaveis de ambiente configuradas.
-Evitar publicar link de producao antes de validacao completa.
+- For local DB setup, run `npx prisma db push` after configuring `DATABASE_URL`.
+- Storage defaults to local in development and should use S3-compatible backend in production.
+
+## Technical Decisions and Trade-offs
+
+- Application-level tenant isolation (`organizationId`) keeps the code explicit; RLS can be added later.
+- Prisma chosen for developer speed and schema migration workflow.
+- Billing and automation hooks are integrated early to reflect production-like constraints.
 
 ## Roadmap
-- fortalecer testes de integracao
-- ampliar monitoramento de billing
-- melhorar operacao multi-tenant em escala
 
-## Licenca
-MIT (`LICENSE`).
+- [ ] Add integration tests for billing lifecycle transitions
+- [ ] Add tenant-level observability dashboards
+- [ ] Add stronger policy checks for follow-up automation jobs
+
+## License
+
+MIT. See [LICENSE](./LICENSE).
