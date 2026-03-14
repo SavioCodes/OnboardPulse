@@ -61,6 +61,18 @@ npm test
 npm run build
 ```
 
+## Operational Signals
+
+- CI enforces lint, tests, and production build readiness on the public branch.
+- Product and deployment notes live in `docs/`, while schema and service behavior stay close to the codebase.
+- The main workflow is operational by design: tenant-scoped onboarding, billing hooks, and follow-up automation run as one product system.
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
 ## Environment Notes
 
 - For local DB setup, run `npx prisma db push` after configuring `DATABASE_URL`.
