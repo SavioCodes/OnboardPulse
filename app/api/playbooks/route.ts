@@ -5,7 +5,7 @@ import { handleApiError } from "@/lib/errors";
 
 export const runtime = "nodejs";
 
-export async function GET(_: NextRequest) {
+export async function GET() {
   try {
     const session = await requireSession();
     const organizationId = getOrgIdFromSession(session);

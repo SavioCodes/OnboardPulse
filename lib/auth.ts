@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { prisma } from "./db";
+import type { AuthorizedUser } from "./types";
 
 export const { handlers: authHandlers, signIn, signOut, auth } = NextAuth({
   session: { strategy: "jwt" },
@@ -40,9 +41,10 @@ export const { handlers: authHandlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = (user as any).id;
-        token.organizationId = (user as any).organizationId;
-        token.role = (user as any).role;
+        const authorizedUser = user as AuthorizedUser;
+        token.id = authorizedUser.id;
+        token.organizationId = authorizedUser.organizationId;
+        token.role = authorizedUser.role;
       }
       return token;
     },

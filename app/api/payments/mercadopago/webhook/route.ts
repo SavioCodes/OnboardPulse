@@ -10,9 +10,10 @@ export async function POST(req: NextRequest) {
   try {
     const result = await processMercadoPagoWebhook(payload, secret);
     return NextResponse.json(result ?? { received: true });
-  } catch (e: any) {
-    const status = (e?.message ?? "").includes("nao autorizado") ? 401 : 500;
-    console.error("MercadoPago webhook error", e);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const status = message.includes("nao autorizado") ? 401 : 500;
+    console.error("MercadoPago webhook error", error);
     return NextResponse.json(
       { error: status === 401 ? "Unauthorized" : "Algo deu errado. Tente novamente mais tarde." },
       { status }

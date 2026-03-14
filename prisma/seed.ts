@@ -1,4 +1,4 @@
-import { PrismaClient, SubscriptionStatus, UserRole, PortalStatus, TaskType, FollowupMode, FollowupChannel } from "@prisma/client";
+import { PrismaClient, SubscriptionStatus, UserRole, TaskType, FollowupMode, FollowupChannel } from "@prisma/client";
 import { hashSync } from "bcryptjs";
 import { v4 as uuid } from "uuid";
 

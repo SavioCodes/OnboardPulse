@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { Mock } from "vitest";
 
 vi.mock("../lib/db", () => {
   const client = { findFirst: vi.fn() };
@@ -7,18 +8,22 @@ vi.mock("../lib/db", () => {
 
 vi.mock("../lib/auth", () => ({ auth: vi.fn() }));
 
-const { prisma }: any = await import("../lib/db");
+const { prisma } = await import("../lib/db");
 const { getClientForOrg, assertEntityBelongsToOrg, UnauthorizedError } = await import("../lib/tenant");
+
+const mockedPrisma = prisma as unknown as {
+  client: { findFirst: Mock };
+};
 
 describe("multi-tenant guards", () => {
   beforeEach(() => {
-    prisma.client.findFirst.mockReset();
+    mockedPrisma.client.findFirst.mockReset();
   });
 
   it("scopes client lookup by organizationId", async () => {
-    prisma.client.findFirst.mockResolvedValue({ id: "c1", organizationId: "orgA" });
+    mockedPrisma.client.findFirst.mockResolvedValue({ id: "c1", organizationId: "orgA" });
     const result = await getClientForOrg("orgA", "c1");
-    expect(prisma.client.findFirst).toHaveBeenCalledWith({
+    expect(mockedPrisma.client.findFirst).toHaveBeenCalledWith({
       where: { id: "c1", organizationId: "orgA" },
     });
     expect(result?.organizationId).toBe("orgA");

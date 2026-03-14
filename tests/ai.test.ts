@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import type { Mock } from "vitest";
 
 vi.mock("../lib/db", () => {
   const organization = { findUnique: vi.fn() };
@@ -6,18 +7,23 @@ vi.mock("../lib/db", () => {
   return { prisma: { organization, aiUsage } };
 });
 
-const { prisma }: any = await import("../lib/db");
+const { prisma } = await import("../lib/db");
 const { estimateTokens, estimateCostUsd, generateFollowupSuggestions, AiLimitError } = await import("../lib/ai");
+
+const mockedPrisma = prisma as unknown as {
+  organization: { findUnique: Mock };
+  aiUsage: { aggregate: Mock; create: Mock };
+};
 
 describe("ai helpers", () => {
   beforeEach(() => {
-    prisma.organization.findUnique.mockReset();
-    prisma.aiUsage.aggregate.mockReset();
-    prisma.aiUsage.create.mockReset();
+    mockedPrisma.organization.findUnique.mockReset();
+    mockedPrisma.aiUsage.aggregate.mockReset();
+    mockedPrisma.aiUsage.create.mockReset();
     process.env.GEMINI_API_KEY = "";
     global.fetch = vi.fn().mockResolvedValue({
       json: async () => ({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }),
-    }) as any;
+    }) as unknown as typeof fetch;
   });
 
   it("estimates tokens from text length", () => {
@@ -32,13 +38,13 @@ describe("ai helpers", () => {
   });
 
   it("allows AI call when under budget", async () => {
-    prisma.organization.findUnique.mockResolvedValue({
+    mockedPrisma.organization.findUnique.mockResolvedValue({
       id: "org1",
       currentPlan: { includedAiCostUsd: 10, hardAiCostLimitUsd: 10 },
       subscriptions: [],
     });
-    prisma.aiUsage.aggregate.mockResolvedValue({ _sum: { estimatedCostUsd: 1 } });
-    prisma.aiUsage.create.mockResolvedValue({});
+    mockedPrisma.aiUsage.aggregate.mockResolvedValue({ _sum: { estimatedCostUsd: 1 } });
+    mockedPrisma.aiUsage.create.mockResolvedValue({});
 
     const message = await generateFollowupSuggestions({
       organizationId: "org1",
@@ -54,13 +60,13 @@ describe("ai helpers", () => {
   });
 
   it("blocks AI when budget exceeded", async () => {
-    prisma.organization.findUnique.mockResolvedValue({
+    mockedPrisma.organization.findUnique.mockResolvedValue({
       id: "org1",
       currentPlan: { includedAiCostUsd: 1, hardAiCostLimitUsd: 1 },
       subscriptions: [],
     });
-    prisma.aiUsage.aggregate.mockResolvedValue({ _sum: { estimatedCostUsd: 2 } });
-    prisma.aiUsage.create.mockResolvedValue({});
+    mockedPrisma.aiUsage.aggregate.mockResolvedValue({ _sum: { estimatedCostUsd: 2 } });
+    mockedPrisma.aiUsage.create.mockResolvedValue({});
 
     await expect(
       generateFollowupSuggestions({

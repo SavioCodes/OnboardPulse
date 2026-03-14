@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { SubscriptionStatus } from "@prisma/client";
+import type { Mock } from "vitest";
 
 const mockPaymentGet = vi.fn();
 const mockPreferenceCreate = vi.fn();
@@ -28,8 +29,15 @@ vi.mock("../lib/db", () => {
   return { prisma: { subscriptionPlan, subscription, organization, paymentLog } };
 });
 
-const { prisma }: any = await import("../lib/db");
+const { prisma } = await import("../lib/db");
 const { processMercadoPagoWebhook, createMercadoPagoPreference } = await import("../lib/payments/mercadopago");
+
+const mockedPrisma = prisma as unknown as {
+  subscriptionPlan: { findUnique: Mock };
+  subscription: { create: Mock; findUnique: Mock; findFirst: Mock; update: Mock };
+  organization: { update: Mock };
+  paymentLog: { findFirst: Mock; create: Mock };
+};
 
 describe("mercadopago integration", () => {
   beforeEach(() => {
@@ -40,7 +48,7 @@ describe("mercadopago integration", () => {
   });
 
   it("creates preference with metadata", async () => {
-    prisma.subscriptionPlan.findUnique.mockResolvedValue({
+    mockedPrisma.subscriptionPlan.findUnique.mockResolvedValue({
       id: "plan1",
       slug: "starter",
       name: "Starter",
@@ -48,7 +56,7 @@ describe("mercadopago integration", () => {
       priceYearly: 10000,
       currency: "BRL",
     });
-    prisma.subscription.create.mockResolvedValue({
+    mockedPrisma.subscription.create.mockResolvedValue({
       id: "sub1",
       subscriptionPlanId: "plan1",
       organizationId: "org1",
@@ -78,24 +86,24 @@ describe("mercadopago integration", () => {
       currency_id: "BRL",
       metadata: { subscriptionId: "sub1", organizationId: "org1", planSlug: "starter", frequency: "monthly" },
     });
-    prisma.subscription.findUnique.mockResolvedValue({
+    mockedPrisma.subscription.findUnique.mockResolvedValue({
       id: "sub1",
       organizationId: "org1",
       subscriptionPlanId: "plan1",
       mercadoPagoPreapprovalId: null,
     });
-    prisma.paymentLog.findFirst.mockResolvedValue(null);
+    mockedPrisma.paymentLog.findFirst.mockResolvedValue(null);
 
     const result = await processMercadoPagoWebhook({ data: { id: "pay1" }, type: "payment" }, "secret");
 
     expect(result.status).toBe(SubscriptionStatus.active);
-    expect(prisma.subscription.update).toHaveBeenCalledWith(
+    expect(mockedPrisma.subscription.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "sub1" }, data: expect.objectContaining({ status: SubscriptionStatus.active }) })
     );
-    expect(prisma.organization.update).toHaveBeenCalledWith(
+    expect(mockedPrisma.organization.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "org1" }, data: expect.objectContaining({ subscriptionStatus: SubscriptionStatus.active }) })
     );
-    expect(prisma.paymentLog.create).toHaveBeenCalledOnce();
+    expect(mockedPrisma.paymentLog.create).toHaveBeenCalledOnce();
   });
 
   it("ignores duplicate payment events", async () => {
@@ -106,18 +114,18 @@ describe("mercadopago integration", () => {
       currency_id: "BRL",
       metadata: { subscriptionId: "sub1", organizationId: "org1", planSlug: "starter", frequency: "monthly" },
     });
-    prisma.subscription.findUnique.mockResolvedValue({
+    mockedPrisma.subscription.findUnique.mockResolvedValue({
       id: "sub1",
       organizationId: "org1",
       subscriptionPlanId: "plan1",
       mercadoPagoPreapprovalId: null,
     });
-    prisma.paymentLog.findFirst.mockResolvedValue({ id: "log1" });
+    mockedPrisma.paymentLog.findFirst.mockResolvedValue({ id: "log1" });
 
     const result = await processMercadoPagoWebhook({ data: { id: "pay1" }, type: "payment" }, "secret");
 
     expect(result.duplicated).toBe(true);
-    expect(prisma.paymentLog.create).not.toHaveBeenCalled();
+    expect(mockedPrisma.paymentLog.create).not.toHaveBeenCalled();
   });
 
   it("maps rejected payment to canceled", async () => {
@@ -128,13 +136,13 @@ describe("mercadopago integration", () => {
       currency_id: "BRL",
       metadata: { subscriptionId: "sub2", organizationId: "org1", planSlug: "starter", frequency: "monthly" },
     });
-    prisma.subscription.findUnique.mockResolvedValue({
+    mockedPrisma.subscription.findUnique.mockResolvedValue({
       id: "sub2",
       organizationId: "org1",
       subscriptionPlanId: "plan1",
       mercadoPagoPreapprovalId: null,
     });
-    prisma.paymentLog.findFirst.mockResolvedValue(null);
+    mockedPrisma.paymentLog.findFirst.mockResolvedValue(null);
 
     const result = await processMercadoPagoWebhook({ data: { id: "pay2" }, action: "payment.updated" }, "secret");
     expect(result.status).toBe(SubscriptionStatus.canceled);

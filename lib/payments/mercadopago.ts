@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/db";
-import { SubscriptionStatus } from "@prisma/client";
+import { Prisma, SubscriptionStatus } from "@prisma/client";
 import { MercadoPagoConfig, Payment, Preference } from "mercadopago";
+import type {
+  MercadoPagoPaymentMetadata,
+  MercadoPagoPaymentResponse,
+  MercadoPagoWebhookPayload,
+} from "@/lib/types";
 
 type PreferenceInput = {
   planSlug: string;
@@ -99,7 +104,14 @@ function normalizeStatus(status?: string): SubscriptionStatus {
   return SubscriptionStatus.incomplete;
 }
 
-export async function processMercadoPagoWebhook(payload: any, secretParam?: string) {
+function toInputJson(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value ?? null)) as Prisma.InputJsonValue;
+}
+
+export async function processMercadoPagoWebhook(
+  payload: MercadoPagoWebhookPayload,
+  secretParam?: string
+) {
   const expectedSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET ?? "";
   if (expectedSecret && expectedSecret !== (secretParam ?? "")) {
     throw new Error("Webhook nao autorizado");
@@ -112,9 +124,11 @@ export async function processMercadoPagoWebhook(payload: any, secretParam?: stri
     return { ok: false };
   }
 
-  const payment = await new Payment(getMpClient()).get({ id: dataId.toString() });
+  const payment = (await new Payment(getMpClient()).get({
+    id: dataId.toString(),
+  })) as MercadoPagoPaymentResponse;
   const paymentId = payment?.id?.toString() ?? dataId.toString();
-  const metadata: any = payment?.metadata ?? {};
+  const metadata: MercadoPagoPaymentMetadata = payment?.metadata ?? {};
   const subscriptionId = metadata.subscriptionId as string | undefined;
   const organizationId = metadata.organizationId as string | undefined;
   const planSlug = metadata.planSlug as string | undefined;
@@ -191,7 +205,7 @@ export async function processMercadoPagoWebhook(payload: any, secretParam?: stri
       status: payment?.status ?? "unknown",
       amount,
       currency,
-      rawPayload: (payment as any) ?? (payload as any),
+      rawPayload: toInputJson(payment ?? payload),
     },
   });
 

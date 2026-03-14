@@ -1,18 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import Link from "next/link";
 import { Alert } from "@/components/ui/alert";
-
-type Client = any;
+import type { ClientSummary, PlaybookSummary, PortalTaskSummary } from "@/lib/types";
 
 export default function ClientsPage() {
-  const [clients, setClients] = useState<Client[]>([]);
-  const [playbooks, setPlaybooks] = useState<any[]>([]);
+  const [clients, setClients] = useState<ClientSummary[]>([]);
+  const [playbooks, setPlaybooks] = useState<PlaybookSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -30,57 +30,76 @@ export default function ClientsPage() {
   useEffect(() => {
     const load = async () => {
       try {
-        const [clientsRes, playbooksRes] = await Promise.all([fetch("/api/clients"), fetch("/api/playbooks")]);
+        const [clientsRes, playbooksRes] = await Promise.all([
+          fetch("/api/clients"),
+          fetch("/api/playbooks"),
+        ]);
+
         if (!clientsRes.ok) {
           const data = await clientsRes.json().catch(() => ({}));
           setError(data.error ?? "Nao foi possivel carregar clientes.");
         } else {
-          setClients(await clientsRes.json());
+          setClients((await clientsRes.json()) as ClientSummary[]);
         }
-        if (playbooksRes.ok) setPlaybooks(await playbooksRes.json());
-      } catch (err: any) {
-        setError(err.message ?? "Falha ao carregar dados.");
+
+        if (playbooksRes.ok) {
+          setPlaybooks((await playbooksRes.json()) as PlaybookSummary[]);
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Falha ao carregar dados.";
+        setError(message);
       } finally {
         setLoading(false);
       }
     };
+
     load();
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError(null);
     setSuccess(null);
+
     const res = await fetch("/api/clients", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
     const data = await res.json().catch(() => ({}));
+
     if (res.ok) {
       setSuccess("Cliente criado com sucesso.");
-      const newClients = await (await fetch("/api/clients")).json();
-      setClients(newClients);
-      setForm({ ...form, name: "", companyName: "", email: "", phone: "", whatsappNumber: "" });
-    } else {
-      if (res.status === 402) {
-        setError("Voce atingiu o limite de clientes do seu plano. Faca upgrade para cadastrar novos clientes.");
-      } else {
-        setError(data.error ?? "Nao foi possivel criar o cliente.");
+      const refreshed = await fetch("/api/clients");
+      if (refreshed.ok) {
+        setClients((await refreshed.json()) as ClientSummary[]);
       }
+      setForm({ ...form, name: "", companyName: "", email: "", phone: "", whatsappNumber: "" });
+      return;
     }
+
+    if (res.status === 402) {
+      setError("Voce atingiu o limite de clientes do seu plano. Faca upgrade para cadastrar novos clientes.");
+      return;
+    }
+
+    setError(data.error ?? "Nao foi possivel criar o cliente.");
   };
 
   const progressMap = useMemo(() => {
     const map: Record<string, number> = {};
-    clients.forEach((c) => {
-      const portal = c.onboardingPortals?.[0];
-      if (portal) {
-        const total = portal.tasks.length || 1;
-        const done = portal.tasks.filter((t: any) => t.completedAt).length;
-        map[c.id] = Math.round((done / total) * 100);
+
+    clients.forEach((client) => {
+      const portal = client.onboardingPortals?.[0];
+      if (!portal) {
+        return;
       }
+
+      const total = portal.tasks.length || 1;
+      const done = portal.tasks.filter((task: PortalTaskSummary) => task.completedAt).length;
+      map[client.id] = Math.round((done / total) * 100);
     });
+
     return map;
   }, [clients]);
 
@@ -102,16 +121,30 @@ export default function ClientsPage() {
             <Alert type="error" message={error} />
             <Alert type="success" message={success} />
           </div>
+
           <form onSubmit={handleSubmit} className="mt-3 grid gap-4 md:grid-cols-3">
-            <Input placeholder="Nome do cliente" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+            <Input
+              placeholder="Nome do cliente"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
             <Input
               placeholder="Empresa"
               value={form.companyName}
               onChange={(e) => setForm({ ...form, companyName: e.target.value })}
               required
             />
-            <Input placeholder="E-mail" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            <Input placeholder="Telefone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+            <Input
+              placeholder="E-mail"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+            />
+            <Input
+              placeholder="Telefone"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+            />
             <Input
               placeholder="WhatsApp"
               value={form.whatsappNumber}
@@ -129,10 +162,10 @@ export default function ClientsPage() {
             >
               <option value="">Selecione um playbook</option>
               {playbooks
-                .filter((pb) => pb.isGlobalTemplate || pb.organizationId)
-                .map((pb) => (
-                  <option key={pb.id} value={pb.id}>
-                    {pb.name}
+                .filter((playbook) => playbook.isGlobalTemplate || playbook.organizationId)
+                .map((playbook) => (
+                  <option key={playbook.id} value={playbook.id}>
+                    {playbook.name}
                   </option>
                 ))}
             </select>
@@ -168,6 +201,7 @@ export default function ClientsPage() {
                 {clients.map((client) => {
                   const portal = client.onboardingPortals?.[0];
                   const progress = progressMap[client.id] ?? 0;
+
                   return (
                     <TR key={client.id}>
                       <TD>
@@ -179,7 +213,7 @@ export default function ClientsPage() {
                       <TD>{portal?.status ?? client.status}</TD>
                       <TD>{progress}%</TD>
                       <TD>
-                        {portal && (
+                        {portal ? (
                           <div className="flex gap-2">
                             <Link
                               href={`/clients/${client.id}`}
@@ -196,7 +230,7 @@ export default function ClientsPage() {
                               Copiar link
                             </button>
                           </div>
-                        )}
+                        ) : null}
                       </TD>
                     </TR>
                   );

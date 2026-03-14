@@ -13,6 +13,7 @@ type Props = {
 };
 
 export function FollowupGenerator({ clientName, organizationName, projectType, pendingItems, portalLink }: Props) {
+  const followupModes = ["reminder", "curiosity", "escalation"] as const;
   const [mode, setMode] = useState<"reminder" | "curiosity" | "escalation">("reminder");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -53,10 +54,10 @@ export function FollowupGenerator({ clientName, organizationName, projectType, p
     <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-4">
       <div className="flex items-center gap-2 text-sm font-semibold text-gray-800">Gerar mensagem</div>
       <div className="flex gap-2">
-        {["reminder", "curiosity", "escalation"].map((v) => (
+        {followupModes.map((v) => (
           <button
             key={v}
-            onClick={() => setMode(v as any)}
+            onClick={() => setMode(v)}
             className={`rounded-lg px-3 py-2 text-sm ${
               mode === v ? "bg-[#2563eb] text-white" : "bg-gray-100 text-gray-700"
             }`}

@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 import { ValidationError, handleApiError } from "@/lib/errors";
 import { NextResponse, NextRequest } from "next/server";
-import { PortalStatus } from "@prisma/client";
+import { PortalStatus, Prisma } from "@prisma/client";
 
 export const runtime = "nodejs";
 
@@ -11,6 +11,9 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ hash: 
     const portal = await prisma.onboardingPortal.findUnique({
       where: { publicHash: hash },
       include: {
+        organization: {
+          select: { name: true },
+        },
         client: {
           select: { id: true, name: true, companyName: true, projectType: true, status: true },
         },
@@ -33,6 +36,7 @@ export async function GET(_: NextRequest, { params }: { params: Promise<{ hash: 
       id: portal.id,
       publicHash: portal.publicHash,
       status: portal.status,
+      organization: portal.organization,
       client: portal.client,
       playbook: portal.playbook,
       tasks: portal.tasks,
@@ -62,7 +66,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ has
     const allowedQuestionIds = new Set(
       portal.playbook.steps.flatMap((step) => step.questions?.map((q) => q.id) ?? [])
     );
-    const answers: Record<string, any> = body.answers ?? {};
+    const answers: Record<string, Prisma.InputJsonValue> = body.answers ?? {};
     const completedTasks: string[] = (body.completedTasks ?? []).filter((id: string) =>
       portal.tasks.some((t) => t.id === id)
     );

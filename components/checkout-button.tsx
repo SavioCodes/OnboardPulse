@@ -37,8 +37,9 @@ export function CheckoutButton({ planSlug, frequency = "monthly", label = "Comec
         return;
       }
       window.location.href = data.init_point;
-    } catch (e: any) {
-      setError(e.message);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Erro ao iniciar checkout";
+      setError(message);
     } finally {
       setLoading(false);
     }

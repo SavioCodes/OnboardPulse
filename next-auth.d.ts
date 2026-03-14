@@ -1,14 +1,17 @@
-import NextAuth from "next-auth";
-import { JWT } from "next-auth/jwt";
+import type { DefaultSession } from "next-auth";
 
 declare module "next-auth" {
+  interface User {
+    id: string;
+    organizationId: string;
+    role: string;
+  }
+
   interface Session {
-    user: {
+    user: DefaultSession["user"] & {
       id: string;
       organizationId: string;
       role: string;
-      name?: string | null;
-      email?: string | null;
     };
   }
 }
@@ -20,3 +23,5 @@ declare module "next-auth/jwt" {
     role?: string;
   }
 }
+
+export {};

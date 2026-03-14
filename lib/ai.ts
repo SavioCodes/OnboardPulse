@@ -1,7 +1,22 @@
 import { prisma } from "./db";
 import { PaymentRequiredError } from "./errors";
+import type { FileUploadSummary } from "./types";
 
 type PlaybookQuestion = { label: string; type?: string; required?: boolean };
+type GeminiGenerateContentResponse = {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+  }>;
+};
+type ClientContext = {
+  name?: string | null;
+  companyName?: string | null;
+  projectType?: string | null;
+};
 
 const MODEL_PRICING = {
   "gemini-2.5-pro": { input: 1, output: 3 }, // USD per 1M tokens
@@ -55,7 +70,6 @@ async function ensureAiBudget(
   if (!org) throw new Error("Organizacao nao encontrada");
   // Se a organizacao nao tiver plano associado, usamos limites conservadores para evitar estouro de custo.
   // Custos sao estimados (heuristica) e funcionam como "budget de seguranca", nao como faturamento real.
-  const included = plan?.includedAiCostUsd ?? DEFAULT_INCLUDED_AI;
   const hardLimit =
     plan?.hardAiCostLimitUsd && plan.hardAiCostLimitUsd > 0
       ? plan.hardAiCostLimitUsd
@@ -128,9 +142,9 @@ async function callGeminiModel({
           }),
         }
       );
-      const data = await response.json();
+      const data = (await response.json()) as GeminiGenerateContentResponse;
       text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-    } catch (err) {
+    } catch {
       console.warn("Gemini call failed, using offline fallback", { organizationId, model: chosenModel });
       text = "";
     }
@@ -188,9 +202,9 @@ export async function summarizeClientContext({
   uploads = [],
 }: {
   organizationId: string;
-  client: any;
-  answers?: any[];
-  uploads?: any[];
+  client: ClientContext;
+  answers?: unknown[];
+  uploads?: FileUploadSummary[];
 }) {
   const prompt = `
 Resuma em ate 5 frases o contexto do cliente para onboarding.

@@ -6,7 +6,12 @@ function now() {
   return new Date();
 }
 
-function isTrialValid(org: any) {
+type TrialState = {
+  subscriptionStatus: SubscriptionStatus;
+  trialEndsAt: Date | null;
+};
+
+function isTrialValid(org: TrialState) {
   return org.subscriptionStatus === SubscriptionStatus.trialing && org.trialEndsAt && org.trialEndsAt > now();
 }
 

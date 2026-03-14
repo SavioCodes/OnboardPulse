@@ -1,14 +1,44 @@
 import { prisma } from "@/lib/db";
 import { NextResponse, NextRequest } from "next/server";
 import { v4 as uuid } from "uuid";
-import { PortalStatus, TaskType } from "@prisma/client";
+import { PortalStatus, Prisma, TaskType } from "@prisma/client";
 import { canCreateClient, requireActiveOrTrial } from "@/lib/billing";
 import { getOrgIdFromSession, requireSession } from "@/lib/tenant";
 import { handleApiError } from "@/lib/errors";
+import type { DefaultTaskInput } from "@/lib/types";
 
 export const runtime = "nodejs";
 
-export async function GET(_: NextRequest) {
+function isDefaultTaskInput(value: Prisma.JsonValue): value is Prisma.JsonObject & DefaultTaskInput {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    typeof value.title === "string" &&
+    (value.type === undefined || Object.values(TaskType).includes(value.type as TaskType))
+  );
+}
+
+function parseDefaultTasks(value: Prisma.JsonValue | null | undefined): DefaultTaskInput[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.flatMap((item) => {
+    if (!isDefaultTaskInput(item)) {
+      return [];
+    }
+
+    return [
+      {
+        title: item.title,
+        type: item.type as TaskType | undefined,
+      },
+    ];
+  });
+}
+
+export async function GET() {
   try {
     const session = await requireSession();
     const organizationId = getOrgIdFromSession(session);
@@ -83,7 +113,7 @@ export async function POST(req: NextRequest) {
               },
             });
           }
-          const defaults = (step.defaultTasks as any as Array<{ title: string; type?: TaskType }>) || [];
+          const defaults = parseDefaultTasks(step.defaultTasks);
           for (const task of defaults) {
             await prisma.onboardingTask.create({
               data: {

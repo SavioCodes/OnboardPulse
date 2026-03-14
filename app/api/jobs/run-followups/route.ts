@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   let skippedFresh = 0;
   let errors = 0;
   let aiBlocked = 0;
-  const results: any[] = [];
+  const results: Array<{ portalId: string; ruleId: string }> = [];
 
   for (const rule of rules) {
     const threshold = new Date(now.getTime() - rule.daysAfterNoProgress * 24 * 60 * 60 * 1000);
